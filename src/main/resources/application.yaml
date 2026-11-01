@@ -28,3 +28,9 @@ spring:
   sql:
     init:
       mode: never
+
+app:
+  jwt:
+    issuer: share-me
+    secret: ${JWT_SECRET}
+    access-token-ttl: 2h
