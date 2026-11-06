@@ -2,6 +2,11 @@ spring:
   application:
     name: shareme-backend
 
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 20MB
+
   datasource:
     url: "jdbc:mysql://localhost:3306/shareme?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
     username: ${DB_USERNAME:shareme_app}
@@ -34,3 +39,7 @@ app:
     issuer: share-me
     secret: ${JWT_SECRET}
     access-token-ttl: 2h
+  upload:
+    root: ${UPLOAD_ROOT:./var/uploads}
+    posts: posts
+    avatar: avatars

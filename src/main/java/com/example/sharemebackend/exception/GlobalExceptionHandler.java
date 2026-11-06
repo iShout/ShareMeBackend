@@ -33,4 +33,19 @@ public class GlobalExceptionHandler {
         );
         return  ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
     }
+
+    // 帖子没有找到的报错
+    @ExceptionHandler(PostNotFoundException.class)
+    public ResponseEntity<ApiErrorResponse> handlePostNotFound(
+            PostNotFoundException exception
+    ){
+        ApiErrorResponse response = new ApiErrorResponse(
+                HttpStatus.NOT_FOUND.value(),
+                exception.getMessage(),
+                Map.of()
+        );
+        return  ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+    }
+
+
 }

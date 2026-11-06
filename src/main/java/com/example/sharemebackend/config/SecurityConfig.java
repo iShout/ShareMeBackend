@@ -89,9 +89,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize ->
                         authorize
                                 .requestMatchers(
-                                        "/auth/login"
+                                        "/auth/login","/user/create"
                                 )
                                 .permitAll()
+                                .requestMatchers(
+                                        HttpMethod.GET,
+                                        "/categories"
+                                ).permitAll()
                                 .requestMatchers(
                                         HttpMethod.POST,
                                         "/categories"
