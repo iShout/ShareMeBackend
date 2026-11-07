@@ -2,6 +2,7 @@ package com.example.sharemebackend.config;
 
 import com.example.sharemebackend.security.RestAccessDeniedHandler;
 import com.example.sharemebackend.security.RestAuthenticationEntryPoint;
+import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -88,8 +89,9 @@ public class SecurityConfig {
                 // 哪些接口公开、哪些需要 ADMIN
                 .authorizeHttpRequests(authorize ->
                         authorize
+                                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                 .requestMatchers(
-                                        "/auth/login","/user/create"
+                                        "/auth/login", "/user/create", "/posts/list"
                                 )
                                 .permitAll()
                                 .requestMatchers(

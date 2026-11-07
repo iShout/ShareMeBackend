@@ -32,7 +32,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -333,20 +332,24 @@ public class ImageSavingService {
 
     // 获取图片的长宽像素
     private ImageDimensions getImageDimensions(MultipartFile file) {
-        try (InputStream input = file.getInputStream()) {
-            BufferedImage image = ImageIO.read(input);
-
-            if (image == null) {
+        // 先读图片头，完整解码和尺寸限制由 LocalImageStorage 校验。
+        try (InputStream source = file.getInputStream();
+             var input = ImageIO.createImageInputStream(source)) {
+            var readers = input == null ? null : ImageIO.getImageReaders(input);
+            if (readers == null || !readers.hasNext()) {
                 throw new ResponseStatusException(
                         HttpStatus.BAD_REQUEST,
                         "无法读取图片尺寸"
                 );
             }
 
-            return new ImageDimensions(
-                    image.getWidth(),
-                    image.getHeight()
-            );
+            var reader = readers.next();
+            try {
+                reader.setInput(input);
+                return new ImageDimensions(reader.getWidth(0), reader.getHeight(0));
+            } finally {
+                reader.dispose();
+            }
         } catch (IOException exception) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

@@ -1,10 +1,11 @@
 package com.example.sharemebackend.dto.posts;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record CreatePostRequest(
-        @NotBlank(message = "Category is missing")
+        @NotNull(message = "Category is missing")
         Long categoryId,
 
         @NotBlank(message = "Post title cannot be empty.")
@@ -12,6 +13,6 @@ public record CreatePostRequest(
         String title,
 
         @NotBlank(message = "Post content cannot be empty.")
-        String text
+        String content
 ) {
 }

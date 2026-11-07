@@ -24,7 +24,7 @@ import java.util.UUID;
 @Component
 public class LocalImageStorage {
     private static final Logger log = LoggerFactory.getLogger(LocalImageStorage.class);
-    private final static long MAX_SIZE = 2*1024*1024;
+    private static final long MAX_SIZE = 2L * 1024 * 1024;
     private final Path root;
     @Autowired
     private Environment env;
@@ -41,11 +41,13 @@ public class LocalImageStorage {
         if(file.isEmpty()){
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"图片不能为空");
         }
+        boolean postImage = type == ImageSavingType.POST;
+        int maxDimension = postImage ? 4096 : 2048;
         if(file.getSize() > MAX_SIZE){
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,"图片不能超过2MB");
         }
 
-        String extension = imageExtension(file);
+        String extension = imageExtension(file, maxDimension);
         String prefix;
         switch (type){
             case AVATAR -> prefix = env.getProperty("app.upload.avatar");
@@ -107,7 +109,7 @@ public class LocalImageStorage {
         }
     }
 
-    private String imageExtension(MultipartFile file) {
+    private String imageExtension(MultipartFile file, int maxDimension) {
         try (InputStream source = file.getInputStream();
              var input = ImageIO.createImageInputStream(source)) {
 
@@ -133,11 +135,11 @@ public class LocalImageStorage {
 
                 reader.setInput(input);
 
-                if (reader.getWidth(0) > 2048
-                        || reader.getHeight(0) > 2048) {
+                if (reader.getWidth(0) > maxDimension
+                        || reader.getHeight(0) > maxDimension) {
                     throw new ResponseStatusException(
                             HttpStatus.BAD_REQUEST,
-                            "图片宽高不能超过 2048 像素"
+                            "图片宽高不能超过 " + maxDimension + " 像素"
                     );
                 }
 

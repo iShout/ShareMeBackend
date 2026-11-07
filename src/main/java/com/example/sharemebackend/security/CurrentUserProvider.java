@@ -25,4 +25,15 @@ public class CurrentUserProvider {
 
         return new CurrentUser(userId,username,email,nickname);
     }
+
+    public CurrentUser getCurrentUserOrNull() {
+        Authentication authentication =
+                SecurityContextHolder.getContext().getAuthentication();
+
+        if (authentication instanceof JwtAuthenticationToken jwtAuthentication) {
+            return getCurrentUser();
+        }
+
+        return null;
+    }
 }
