@@ -1,10 +1,7 @@
 package com.example.sharemebackend.controller;
 
 import com.example.sharemebackend.dto.images.ImageReadResult;
-import com.example.sharemebackend.dto.users.MeDetailResponse;
-import com.example.sharemebackend.dto.users.UploadAvatarResponse;
-import com.example.sharemebackend.dto.users.UserCreateRequest;
-import com.example.sharemebackend.dto.users.UserResponse;
+import com.example.sharemebackend.dto.users.*;
 import com.example.sharemebackend.services.ImageSavingService;
 import com.example.sharemebackend.services.UsersService;
 import jakarta.validation.Valid;
@@ -64,5 +61,31 @@ public class UserController {
     @GetMapping("/meDetail")
     public MeDetailResponse getMeDetail(){
         return usersService.getMeDetail();
+    }
+
+    @GetMapping("/{id}/detail")
+    public UserDetailResponse getUserDetail(
+            @PathVariable("id")
+            Long id
+    ){
+        return usersService.getUserDetail(id);
+    }
+
+    //关注
+    @PutMapping("/{id}/follow")
+    public FollowActionResponse follow(
+            @PathVariable("id")
+            Long followingId
+    ){
+        return usersService.followOrUnfollow(followingId,FollowActions.FOLLOW);
+    }
+
+    //取关
+    @DeleteMapping("/{id}/unfollow")
+    public FollowActionResponse unfollow(
+            @PathVariable("id")
+            Long followingId
+    ){
+        return usersService.followOrUnfollow(followingId,FollowActions.UNFOLLOW);
     }
 }

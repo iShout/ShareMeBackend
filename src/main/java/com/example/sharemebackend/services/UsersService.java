@@ -1,9 +1,7 @@
 package com.example.sharemebackend.services;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.example.sharemebackend.dto.users.MeDetailResponse;
-import com.example.sharemebackend.dto.users.UserCreateRequest;
-import com.example.sharemebackend.dto.users.UserResponse;
+import com.example.sharemebackend.dto.users.*;
 import com.example.sharemebackend.entity.User;
 import com.example.sharemebackend.entity.UserFollows;
 import com.example.sharemebackend.entity.UserRole;
@@ -16,8 +14,10 @@ import com.example.sharemebackend.mappers.UsersMapper;
 import com.example.sharemebackend.security.CurrentUser;
 import com.example.sharemebackend.security.CurrentUserProvider;
 import org.jspecify.annotations.NonNull;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 
@@ -30,14 +30,14 @@ public class UsersService {
     private final PostSavesMapper postSavesMapper;
     private final UserFollowsMapper userFollowsMapper;
 
-    public UsersService (
+    public UsersService(
             UsersMapper usersMapper,
             PasswordEncoder passwordEncoder,
             CurrentUserProvider currentUserProvider,
             PostLikesMapper postLikesMapper,
             PostSavesMapper postSavesMapper,
             UserFollowsMapper userFollowsMapper
-    ){
+    ) {
         this.usersMapper = usersMapper;
         this.passwordEncoder = passwordEncoder;
         this.currentUserProvider = currentUserProvider;
@@ -46,14 +46,14 @@ public class UsersService {
         this.userFollowsMapper = userFollowsMapper;
     }
 
-    public UserResponse createUser(@NonNull UserCreateRequest request){
+    public UserResponse createUser(@NonNull UserCreateRequest request) {
         LocalDateTime now = LocalDateTime.now();
 
-        if(isDuplicate(request.username(),"username")){
+        if (isDuplicate(request.username(), "username")) {
             throw new DuplicateException("用户名");
         }
 
-        if(isDuplicate(request.email(),"email")){
+        if (isDuplicate(request.email(), "email")) {
             throw new DuplicateException("Email");
         }
 
@@ -88,7 +88,7 @@ public class UsersService {
                 .eq(UserFollows::getFollowingId, currentUser.id()));
         // 关注多少
         long followingCount = userFollowsMapper.selectCount(new LambdaQueryWrapper<UserFollows>()
-                .eq(UserFollows::getFollowerId,currentUser.id()));
+                .eq(UserFollows::getFollowerId, currentUser.id()));
 
         return new MeDetailResponse(
                 userFull.getUsername(),
@@ -100,25 +100,110 @@ public class UsersService {
                 followersCount,
                 followingCount
         );
+    }
 
+    public UserDetailResponse getUserDetail(Long userId) {
+        User targetUser = usersMapper.selectById(userId);
+        CurrentUser currentUser = currentUserProvider.getCurrentUserOrNull();
+        if (targetUser == null || targetUser.getStatus() != UserStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "当前用户不存在");
+        }
+
+        // 粉丝多少
+        long followersCount = userFollowsMapper.selectCount(new LambdaQueryWrapper<UserFollows>()
+                .eq(UserFollows::getFollowingId, userId));
+        // 关注多少
+        long followingCount = userFollowsMapper.selectCount(new LambdaQueryWrapper<UserFollows>()
+                .eq(UserFollows::getFollowerId, userId));
+        Boolean isFollowing = null;
+        if (currentUser != null) {
+            isFollowing = userFollowsMapper.exists(new LambdaQueryWrapper<UserFollows>()
+                    .eq(UserFollows::getFollowingId, userId)
+                    .eq(UserFollows::getFollowerId, currentUser.id())
+            );
+        }
+
+        return new UserDetailResponse(
+                targetUser.getUsername(),
+                targetUser.getNickname(),
+                targetUser.getBio(),
+                followersCount,
+                followingCount,
+                isFollowing
+        );
+    }
+
+    // 关注or取消关注
+    public FollowActionResponse followOrUnfollow(Long followingId, FollowActions action) {
+        long followerId = currentUserProvider.getCurrentUser().id();
+        LocalDateTime now = LocalDateTime.now();
+
+        switch (action) {
+            case FOLLOW -> {
+                if(checkFollowing(followingId)){
+                    throw new IllegalArgumentException("该用户已被关注");
+                }
+                if(!checkUserIsActive(followingId)){
+                    throw new IllegalArgumentException("关注用户不可用");
+                }
+                UserFollows uf = new UserFollows(followerId, followingId, now);
+                int row = userFollowsMapper.insert(uf);
+
+                if (row != 1) {
+                    throw new IllegalStateException("关注失败");
+                }
+            }
+            case UNFOLLOW -> {
+               int deleted = userFollowsMapper.delete(new LambdaQueryWrapper<UserFollows>()
+                        .eq(UserFollows::getFollowerId, followerId)
+                        .eq(UserFollows::getFollowingId,followingId)
+                );
+                if (deleted != 1) {
+                    throw new IllegalStateException("取消关注失败");
+                }
+            }
+            default -> throw new IllegalArgumentException("不支持的follow操作");
+        }
+        return new FollowActionResponse(
+                followingId,
+                followerId,
+                action
+        );
     }
 
     // 查看字段里面有没有重复的
     private Boolean isDuplicate(
             String value,
             String fieldName
-    ){
+    ) {
         LambdaQueryWrapper<User> queryWrapper = new LambdaQueryWrapper<User>();
-        switch (fieldName){
-            case "email" -> queryWrapper.eq(User::getEmail,value);
-            case "username" -> queryWrapper.eq(User::getUsername,value);
-            default -> throw new IllegalArgumentException("检查重复字段错误:"+fieldName);
+        switch (fieldName) {
+            case "email" -> queryWrapper.eq(User::getEmail, value);
+            case "username" -> queryWrapper.eq(User::getUsername, value);
+            default -> throw new IllegalArgumentException("检查重复字段错误:" + fieldName);
         }
         return usersMapper.exists(queryWrapper);
     }
 
     // 将entity转换成user的dto
-    private UserResponse toUserResponse(User user){
-        return new UserResponse(user.getId(), user.getUsername(), user.getEmail(), user.getNickname(),user.getAvatarUrl());
+    private UserResponse toUserResponse(User user) {
+        return new UserResponse(user.getId(), user.getUsername(), user.getEmail(), user.getNickname(), user.getAvatarUrl());
+    }
+
+    // 检查是否已经关注了
+    private Boolean checkFollowing(Long followingId){
+       long followerId = currentUserProvider.getCurrentUser().id();
+
+       return userFollowsMapper.exists(new LambdaQueryWrapper<UserFollows>()
+               .eq(UserFollows::getFollowingId,followingId)
+               .eq(UserFollows::getFollowerId,followerId)
+       );
+    }
+    // 检查用户是否可用
+    private Boolean checkUserIsActive(Long userId){
+        return usersMapper.exists(new LambdaQueryWrapper<User>()
+                .eq(User::getId,userId)
+                .eq(User::getStatus,"ACTIVE")
+        );
     }
 }
