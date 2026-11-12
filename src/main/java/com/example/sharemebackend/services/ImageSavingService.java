@@ -97,7 +97,7 @@ public class ImageSavingService {
 
         return new UploadAvatarResponse(
                 currentUser.id(),
-                "/users/" + currentUser.id() + "/avatar"
+                "/user/" + currentUser.id() + "/avatar"
         );
     }
 
@@ -423,8 +423,8 @@ public class ImageSavingService {
         }
 
         if (post.getStatus() != PostStatus.PUBLISHED) {
-            CurrentUser currentUser = currentUserProvider.getCurrentUser();
-            if (!post.getUserId().equals(currentUser.id())) {
+            CurrentUser currentUser = currentUserProvider.getCurrentUserOrNull();
+            if (currentUser == null || !post.getUserId().equals(currentUser.id())) {
                 throw new PostNotFoundException(postId);
             }
         }

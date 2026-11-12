@@ -1,10 +1,12 @@
 package com.example.sharemebackend.mappers;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.sharemebackend.dto.posts.PostDetailResponse;
 import com.example.sharemebackend.dto.posts.PostListItem;
+import com.example.sharemebackend.dto.posts.PostListSource;
 import com.example.sharemebackend.entity.Post;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -18,11 +20,15 @@ public interface PostsMapper extends BaseMapper<Post> {
                 SELECT
                     p.id AS postId,
                     p.title AS title,
-                    cover.storage_path AS image,
+                    CONCAT('/posts/', p.id, '/images/', cover.id) AS image,
                     u.id AS userId,
                     u.nickname AS nickname,
                     u.username AS username,
-                    u.avatar_url AS avatar,
+                    CASE
+                        WHEN u.avatar_url IS NOT NULL
+                        THEN CONCAT('/user/', u.id, '/avatar')
+                        ELSE NULL
+                    END AS avatar,
                     p.like_count AS likeCount,
                   <choose>
                           <when test="currentUserId != null">
@@ -39,6 +45,14 @@ public interface PostsMapper extends BaseMapper<Post> {
                       </choose>
                 FROM posts p
                 JOIN users u ON u.id = p.user_id
+                <if test="source != null">
+                    <choose>
+                        <when test="source.name() == 'SAVES'">JOIN post_saves activity</when>
+                        <when test="source.name() == 'LIKES'">JOIN post_likes activity</when>
+                        <when test="source.name() == 'HISTORY'">JOIN post_views activity</when>
+                    </choose>
+                    ON activity.post_id = p.id AND activity.user_id = #{currentUserId}
+                </if>
                 LEFT JOIN post_images cover
                     ON cover.post_id = p.id
                    AND cover.sort_order = 1
@@ -48,12 +62,84 @@ public interface PostsMapper extends BaseMapper<Post> {
                     AND p.user_id = #{targetUserId}
                 </if>
 
-                ORDER BY p.published_at DESC, p.id DESC
+                ORDER BY
+                <choose>
+                    <when test="source == null">p.published_at</when>
+                    <when test="source.name() == 'HISTORY'">activity.viewed_at</when>
+                    <otherwise>activity.created_at</otherwise>
+                </choose>
+                DESC, p.id DESC
             </script>
             """)
     List<PostListItem> getPosts(
             Page<PostListItem> page,
             @Param("currentUserId") Long currentUserId,
-            @Param("targetUserId") Long targetUserId
+            @Param("targetUserId") Long targetUserId,
+            @Param("source") PostListSource source
+    );
+
+    @Insert("""
+            INSERT INTO post_views (user_id, post_id)
+            SELECT #{userId}, p.id
+            FROM posts p
+            WHERE p.id = #{postId} AND p.status = 'PUBLISHED'
+            ON DUPLICATE KEY UPDATE viewed_at = CURRENT_TIMESTAMP(3)
+            """)
+    void recordPostView(@Param("userId") long userId, @Param("postId") long postId);
+
+    @Select("""
+            <script>
+            SELECT
+            p.id AS postId,
+            p.title AS title,
+            p.content AS content,
+            p.created_at AS createdAt,
+            
+            u.id AS userId,
+            u.nickname AS nickname,
+            u.username AS username,
+            CASE
+                WHEN u.avatar_url IS NOT NULL
+                THEN CONCAT('/user/', u.id, '/avatar')
+                ELSE NULL
+            END AS avatar,
+            <choose>
+                <when test="currentUserId != null">
+                     EXISTS (
+                        SELECT 1
+                        FROM post_likes pl
+                        WHERE pl.post_id = p.id
+                           AND pl.user_id = #{currentUserId}
+                     ) AS isLiked
+                </when>
+                <otherwise>
+                    FALSE AS isLiked
+               </otherwise>
+            </choose>,
+            p.like_count AS likeCount,
+             <choose>
+                <when test="currentUserId != null">
+                     EXISTS (
+                        SELECT 1
+                        FROM post_saves ps
+                        WHERE ps.post_id = p.id
+                           AND ps.user_id = #{currentUserId}
+                     ) AS isSaved
+                </when>
+                <otherwise>
+                    FALSE AS isSaved
+               </otherwise>
+            </choose>,
+            p.save_count AS saveCount
+            
+            FROM posts p
+            JOIN users u ON u.id = p.user_id
+            WHERE p.id = #{postId}
+            AND p.status = 'PUBLISHED'
+            </script>
+            """)
+    PostDetailResponse getPostDetail(
+            @Param("postId") Long postId,
+            @Param("currentUserId") Long currentUserId
     );
 }

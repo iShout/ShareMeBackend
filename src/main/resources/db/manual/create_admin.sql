@@ -1,0 +1,29 @@
+-- 手工创建应用管理员的模板，不属于 Flyway 迁移。
+-- 此目录不在当前设计的 classpath:db/migration 扫描范围内。
+-- 先由 Flyway 完成建表，再在 Navicat 中选择项目数据库执行。
+--
+-- 使用步骤：
+-- 1. 使用与登录校验一致的 Spring Security PasswordEncoder 生成密码哈希。
+-- 2. 替换下面的用户名、邮箱、昵称和密码哈希。
+-- 3. 取消 INSERT 语句前的注释，再手工执行；不需要复制进迁移目录。
+--
+-- password_hash 必须是完整的编码结果，不能填写明文密码。
+-- 如果使用 DelegatingPasswordEncoder，保留编码结果的算法前缀，如 {bcrypt}。
+-- 注册和个人资料修改接口不得允许设置或修改 role；不提供创建管理员的公开接口。
+-- 禁用状态的管理员也必须被后端拒绝访问管理接口。
+
+-- INSERT INTO users (
+--     username,
+--     email,
+--     password_hash,
+--     nickname,
+--     status,
+--     role
+-- ) VALUES (
+--     'admin',
+--     'admin@example.com',
+--     'REPLACE_WITH_PASSWORD_ENCODER_HASH',
+--     '管理员',
+--     'ACTIVE',
+--     'ADMIN'
+-- );

@@ -1,16 +1,12 @@
 package com.example.sharemebackend.controller;
 
 import com.example.sharemebackend.dto.PageResponse;
-import com.example.sharemebackend.dto.posts.CreatePostRequest;
-import com.example.sharemebackend.dto.posts.CreatePostResponse;
-import com.example.sharemebackend.dto.posts.PostListItem;
-import com.example.sharemebackend.dto.posts.QueryPostListRequest;
+import com.example.sharemebackend.dto.posts.*;
+import com.example.sharemebackend.entity.PostActions;
 import com.example.sharemebackend.services.PostsService;
 import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/posts")
@@ -41,4 +37,52 @@ public class PostController {
         return postsService.getPostsByPagination(request);
     }
 
+    @PostMapping("/me/{source}")
+    public PageResponse<PostListItem> getMyPostsBySource(
+            @PathVariable PostListSource source,
+            @Valid @RequestBody QueryPostListRequest request
+    ) {
+        return postsService.getMyPostsBySource(request, source);
+    }
+
+    @PostMapping("/{postId}/view")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void recordPostView(@PathVariable Long postId) {
+        postsService.recordPostView(postId);
+    }
+
+    @GetMapping("/{postId}/detail")
+    public PostDetailResponse getPostDetail(
+            @PathVariable Long postId
+    ){
+        return postsService.getPostDetail(postId);
+    }
+
+    @GetMapping("/{postId}/like")
+    public PostSaveAndLikeResponse postLike(
+            @PathVariable Long postId
+    ){
+        return postsService.saveOrLike(postId, PostActions.LIKE);
+    }
+
+
+    @GetMapping("/{postId}/save")
+    public PostSaveAndLikeResponse postSave(
+            @PathVariable Long postId
+    ){
+        return postsService.saveOrLike(postId, PostActions.SAVE);
+    }
+
+    @GetMapping("/{postId}/like/cancel")
+    public void postLikeCancel(
+            @PathVariable Long postId
+    ){
+        postsService.cancelSaveOrLike(postId,PostActions.LIKE);
+    }
+    @GetMapping("/{postId}/save/cancel")
+    public void postSaveCancel(
+            @PathVariable Long postId
+    ){
+        postsService.cancelSaveOrLike(postId,PostActions.SAVE);
+    }
 }

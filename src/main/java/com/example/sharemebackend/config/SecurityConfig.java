@@ -94,9 +94,11 @@ public class SecurityConfig {
                                         "/auth/login", "/user/create", "/posts/list"
                                 )
                                 .permitAll()
+                                // 图片是否公开由 Service 根据帖子状态判断。
                                 .requestMatchers(
                                         HttpMethod.GET,
-                                        "/categories"
+                                        "/categories", "/user/*/avatar",
+                                        "/posts/*/images", "/posts/*/images/*", "/posts/*/detail"
                                 ).permitAll()
                                 .requestMatchers(
                                         HttpMethod.POST,
