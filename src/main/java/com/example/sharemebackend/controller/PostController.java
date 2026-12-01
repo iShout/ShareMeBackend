@@ -2,21 +2,31 @@ package com.example.sharemebackend.controller;
 
 import com.example.sharemebackend.dto.PageResponse;
 import com.example.sharemebackend.dto.posts.*;
+import com.example.sharemebackend.dto.search.PostEvidence;
+import com.example.sharemebackend.dto.search.PostSearchRequest;
+import com.example.sharemebackend.dto.search.PostSearchResponse;
 import com.example.sharemebackend.entity.PostActions;
+import com.example.sharemebackend.search.PostSourceRow;
+import com.example.sharemebackend.services.PostSearchService;
 import com.example.sharemebackend.services.PostsService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/posts")
 public class PostController {
     private final PostsService postsService;
+    private final PostSearchService postSearchService;
 
     public PostController(
-            PostsService postsService
+            PostsService postsService,
+            PostSearchService postSearchService
     ){
         this.postsService = postsService;
+        this.postSearchService = postSearchService;
     }
 
     @PostMapping("/new")
@@ -84,5 +94,14 @@ public class PostController {
             @PathVariable Long postId
     ){
         postsService.cancelSaveOrLike(postId,PostActions.SAVE);
+    }
+
+    @PostMapping("/search/semantic")
+    public PostSearchResponse searchSemantic(
+            @Valid
+            @RequestBody
+            PostSearchRequest request
+    ){
+        return new PostSearchResponse(postSearchService.search(request.query().trim()));
     }
 }

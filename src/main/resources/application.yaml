@@ -34,6 +34,28 @@ spring:
     init:
       mode: never
 
+  ai:
+    model:
+      chat: none
+      embedding: openai
+
+    openai:
+      base-url: ${BAILIAN_BASE_URL}
+      api-key: ${DASHSCOPE_API_KEY}
+      embedding:
+        model: text-embedding-v4
+        dimensions: 1024
+        encoding-format: float
+        metadata-mode: NONE
+
+    vectorstore:
+      qdrant:
+        host: localhost
+        port: 6334
+        collection-name: shareme_posts_bailian_v1
+        initialize-schema: true
+        use-tls: false
+
 app:
   jwt:
     issuer: share-me
@@ -43,3 +65,6 @@ app:
     root: ${UPLOAD_ROOT:./var/uploads}
     posts: posts
     avatar: avatars
+  rag:
+    min-score: 0.5
+    sync-cron: "0 0 3 * * *"

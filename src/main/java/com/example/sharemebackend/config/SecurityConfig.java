@@ -91,7 +91,7 @@ public class SecurityConfig {
                         authorize
                                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                 .requestMatchers(
-                                        "/auth/login", "/user/create", "/posts/list"
+                                        "/auth/login", "/user/create", "/posts/list","/posts/search/semantic"
                                 )
                                 .permitAll()
                                 // 图片是否公开由 Service 根据帖子状态判断。

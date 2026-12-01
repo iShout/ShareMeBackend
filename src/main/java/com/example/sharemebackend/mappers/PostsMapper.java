@@ -6,6 +6,8 @@ import com.example.sharemebackend.dto.posts.PostDetailResponse;
 import com.example.sharemebackend.dto.posts.PostListItem;
 import com.example.sharemebackend.dto.posts.PostListSource;
 import com.example.sharemebackend.entity.Post;
+import com.example.sharemebackend.search.PostIndexSourceRow;
+import com.example.sharemebackend.search.PostSourceRow;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -141,5 +143,50 @@ public interface PostsMapper extends BaseMapper<Post> {
     PostDetailResponse getPostDetail(
             @Param("postId") Long postId,
             @Param("currentUserId") Long currentUserId
+    );
+
+
+    @Select("""
+        SELECT
+            p.id AS postId,
+            p.title AS title,
+            p.content AS content,
+            p.category_id AS categoryId,
+            c.name AS categoryName,
+            p.status AS status
+        FROM posts p
+        JOIN categories c ON c.id = p.category_id
+        WHERE p.id > #{afterPostId}
+        ORDER BY p.id ASC
+        LIMIT 100
+        """)
+    List<PostIndexSourceRow> findIndexSourcesAfter(
+            @Param("afterPostId") long afterPostId
+    );
+
+
+    @Select("""
+        <script>
+        SELECT
+            p.id AS postId,
+            p.title AS title,
+            p.content AS content,
+            p.category_id AS categoryId,
+            c.name AS categoryName
+        FROM posts p
+        JOIN categories c ON c.id = p.category_id
+        WHERE p.status = 'PUBLISHED'
+          AND p.id IN
+          <foreach collection="postIds"
+                   item="postId"
+                   open="("
+                   separator=","
+                   close=")">
+              #{postId}
+          </foreach>
+        </script>
+        """)
+    List<PostSourceRow> findPublishedSourcesByIds(
+            @Param("postIds") List<Long> postIds
     );
 }
