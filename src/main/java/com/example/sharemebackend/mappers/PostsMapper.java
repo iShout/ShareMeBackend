@@ -189,4 +189,20 @@ public interface PostsMapper extends BaseMapper<Post> {
     List<PostSourceRow> findPublishedSourcesByIds(
             @Param("postIds") List<Long> postIds
     );
+
+    @Select("""
+        SELECT
+            p.id AS postId,
+            p.title AS title,
+            p.content AS content,
+            p.category_id AS categoryId,
+            c.name AS categoryName
+        FROM posts p
+        JOIN categories c ON c.id = p.category_id
+        WHERE p.status = 'PUBLISHED'
+          AND p.id = #{postId}
+        """)
+    PostSourceRow findPublishedSourceById(
+            @Param("postId") long postId
+    );
 }

@@ -7,6 +7,7 @@ import com.example.sharemebackend.dto.search.PostSearchRequest;
 import com.example.sharemebackend.dto.search.PostSearchResponse;
 import com.example.sharemebackend.entity.PostActions;
 import com.example.sharemebackend.search.PostSourceRow;
+import com.example.sharemebackend.search.PostVectorService;
 import com.example.sharemebackend.services.PostSearchService;
 import com.example.sharemebackend.services.PostsService;
 import jakarta.validation.Valid;
@@ -23,7 +24,8 @@ public class PostController {
 
     public PostController(
             PostsService postsService,
-            PostSearchService postSearchService
+            PostSearchService postSearchService,
+            PostVectorService postVectorService
     ){
         this.postsService = postsService;
         this.postSearchService = postSearchService;
@@ -103,5 +105,25 @@ public class PostController {
             PostSearchRequest request
     ){
         return new PostSearchResponse(postSearchService.search(request.query().trim()));
+    }
+
+    @DeleteMapping("/{postId}/delete")
+    public long deletePost(
+            @PathVariable
+            Long postId
+    ){
+        return postsService.deletePost(postId);
+    }
+
+    @PutMapping("/{postId}/update")
+    public CreatePostResponse updatePost(
+            @PathVariable
+            Long postId,
+
+            @Valid
+            @RequestBody
+            CreatePostRequest request
+    ){
+        return postsService.updatePost(postId,request);
     }
 }
