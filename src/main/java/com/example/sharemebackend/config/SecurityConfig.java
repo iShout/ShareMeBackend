@@ -138,7 +138,7 @@ public class SecurityConfig {
         JwtGrantedAuthoritiesConverter authorities =
                 new JwtGrantedAuthoritiesConverter();
 
-        authorities.setAuthoritiesClaimName("roles");
+        authorities.setAuthoritiesClaimName("role");
         authorities.setAuthorityPrefix("ROLE_");
 
         JwtAuthenticationConverter converter =
