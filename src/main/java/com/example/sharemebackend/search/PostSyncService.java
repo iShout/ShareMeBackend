@@ -1,6 +1,7 @@
 package com.example.sharemebackend.search;
 
 import com.example.sharemebackend.entity.Post;
+import com.example.sharemebackend.entity.PostRagSync;
 import com.example.sharemebackend.entity.PostStatus;
 import com.example.sharemebackend.exception.PostNotFoundException;
 import com.example.sharemebackend.mappers.PostRagSyncMapper;
@@ -48,5 +49,24 @@ public class PostSyncService {
         postVectorService.delete(postId);
         postRagSyncMapper.deleteById(postId);
 
+    }
+
+    public synchronized void refresh(long postId) {
+        PostSourceRow source = postsMapper.findPublishedSourceById(postId);
+        if (source == null) {
+            postVectorService.delete(postId);
+            postRagSyncMapper.deleteById(postId);
+            return;
+        }
+
+        String hash = postVectorService.fingerprint(source);
+        PostRagSync state = postRagSyncMapper.selectById(postId);
+        if (state != null && hash.equals(state.getContentHash())) {
+            return;
+        }
+
+        postRagSyncMapper.saveState(postId, null);
+        postVectorService.replace(source);
+        postRagSyncMapper.saveState(postId, hash);
     }
 }

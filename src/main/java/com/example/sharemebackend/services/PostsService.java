@@ -8,17 +8,14 @@ import com.example.sharemebackend.dto.posts.*;
 import com.example.sharemebackend.entity.*;
 import com.example.sharemebackend.exception.PostNotFoundException;
 import com.example.sharemebackend.mappers.*;
-import com.example.sharemebackend.search.PostSourceRow;
-import com.example.sharemebackend.search.PostSyncService;
-import com.example.sharemebackend.search.PostVectorService;
+import com.example.sharemebackend.messaging.MessageService;
+import com.example.sharemebackend.messaging.PostPayload;
 import com.example.sharemebackend.security.CurrentUser;
 import com.example.sharemebackend.security.CurrentUserProvider;
 import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,11 +27,7 @@ public class PostsService {
     private final CategoriesMapper categoriesMapper;
     private final PostSavesMapper postSavesMapper;
     private final PostLikesMapper postLikesMapper;
-    private final PostSyncService postSyncService;
-    private final PostVectorService postVectorService;
-    private final PostRagSyncMapper postRagSyncMapper;
-    private static final Logger log =
-            LoggerFactory.getLogger(PostsService.class);
+    private final MessageService messageService;
 
     public PostsService(
             PostsMapper postsMapper,
@@ -42,20 +35,17 @@ public class PostsService {
             CategoriesMapper categoriesMapper,
             PostSavesMapper postSavesMapper,
             PostLikesMapper postLikesMapper,
-            PostSyncService postSyncService,
-            PostVectorService postVectorService,
-            PostRagSyncMapper postRagSyncMapper
+            MessageService messageService
     ) {
         this.postsMapper = postsMapper;
         this.currentUserProvider = currentUserProvider;
         this.categoriesMapper = categoriesMapper;
         this.postSavesMapper = postSavesMapper;
         this.postLikesMapper = postLikesMapper;
-        this.postSyncService = postSyncService;
-        this.postVectorService = postVectorService;
-        this.postRagSyncMapper = postRagSyncMapper;
+        this.messageService = messageService;
     }
 
+    @Transactional
     public CreatePostResponse createPost(@NonNull CreatePostRequest request) {
         CurrentUser user = currentUserProvider.getCurrentUser();
         LocalDateTime now = LocalDateTime.now();
@@ -81,12 +71,7 @@ public class PostsService {
         if (row != 1) {
             throw new IllegalStateException("创建帖子失败");
         }
-
-        try {
-            postSyncService.syncPostVector(newPost.getId());
-        } catch (Exception exception) {
-            log.error("向量同步失败，等待定时任务补偿", exception);
-        }
+        messageService.addPostIndexRefreshMessage(new PostPayload(newPost.getId()));
 
         return new CreatePostResponse(
                 newPost.getId(),
@@ -224,6 +209,7 @@ public class PostsService {
     }
 
     // 删除帖子
+    @Transactional
     public Long deletePost(Long postId) {
         CurrentUser currentUser = currentUserProvider.getCurrentUser();
         int row = postsMapper.update(new LambdaUpdateWrapper<Post>()
@@ -237,16 +223,13 @@ public class PostsService {
             throw new PostNotFoundException(postId);
         }
 
-        try {
-            postSyncService.deletePostVector(postId);
-        } catch (Exception exception) {
-            log.error("向量清理失败，等待定时任务补偿", exception);
-        }
+        messageService.addPostIndexRefreshMessage(new PostPayload(postId));
 
         return postId;
     }
 
     // 修改帖子
+    @Transactional
     public CreatePostResponse updatePost(
             @NotNull long postId,
             @NonNull CreatePostRequest request) {
@@ -272,20 +255,7 @@ public class PostsService {
         }
 
 
-        PostSourceRow postForRag = postsMapper.findPublishedSourceById(postId);
-        if (postForRag == null) {
-            throw new PostNotFoundException(postId);
-        }
-
-        PostRagSync postRag = postRagSyncMapper.selectById(postId);
-        // 如果SHA-256发生改变，或者是修改时还没有生成向量。就重新生成向量
-        if (postRag == null || !postVectorService.fingerprint(postForRag).equals(postRag.getContentHash())) {
-            try {
-                postSyncService.syncPostVector(postId);
-            } catch (Exception exception) {
-                log.error("向量同步失败，等待定时任务补偿", exception);
-            }
-        }
+        messageService.addPostIndexRefreshMessage(new PostPayload(postId));
 
         return new CreatePostResponse(postId, request.categoryId(), request.title());
     }

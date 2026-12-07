@@ -21,6 +21,7 @@ public class PostIndexSyncJob implements ApplicationRunner {
     private final PostVectorService postVectorService;
     private final PostRagSyncMapper postRagSyncMapper;
     private final PostsMapper postsMapper;
+    private final PostSyncService postSyncService;
     private static final Logger log =
             LoggerFactory.getLogger(PostIndexSyncJob.class);
 
@@ -29,11 +30,13 @@ public class PostIndexSyncJob implements ApplicationRunner {
     public PostIndexSyncJob(
             PostVectorService postVectorService,
             PostRagSyncMapper postRagSyncMapper,
-            PostsMapper postsMapper
+            PostsMapper postsMapper,
+            PostSyncService postSyncService
     ) {
         this.postRagSyncMapper = postRagSyncMapper;
         this.postVectorService = postVectorService;
         this.postsMapper = postsMapper;
+        this.postSyncService = postSyncService;
     }
 
     @Override
@@ -92,17 +95,7 @@ public class PostIndexSyncJob implements ApplicationRunner {
                                 continue;
                             }
 
-                            postRagSyncMapper.saveState(
-                                    row.postId(),
-                                    null
-                            );
-
-                            postVectorService.replace(source);
-
-                            postRagSyncMapper.saveState(
-                                    row.postId(),
-                                    hash
-                            );
+                            postSyncService.refresh(row.postId());
                         }
 
                         case DRAFT, DELETED -> {
@@ -110,13 +103,7 @@ public class PostIndexSyncJob implements ApplicationRunner {
                                 continue;
                             }
 
-                            postRagSyncMapper.saveState(
-                                    row.postId(),
-                                    null
-                            );
-
-                            postVectorService.delete(row.postId());
-                            postRagSyncMapper.deleteById(row.postId());
+                            postSyncService.refresh(row.postId());
                         }
                     }
                 } catch (Exception exception) {
@@ -147,8 +134,7 @@ public class PostIndexSyncJob implements ApplicationRunner {
 
             for (Long postId : postIds) {
                 try {
-                    postVectorService.delete(postId);
-                    postRagSyncMapper.deleteById(postId);
+                    postSyncService.refresh(postId);
                 } catch (Exception exception) {
                     log.error(
                             "清理已物理删除帖子的向量失败，postId={}",

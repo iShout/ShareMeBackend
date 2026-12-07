@@ -2,6 +2,7 @@ package com.example.sharemebackend.dto.posts;
 
 public record PostDetailResponse(
         long postId,
+        long categoryId,
         String title,
         String content,
         String createdAt,

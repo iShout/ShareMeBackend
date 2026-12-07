@@ -93,6 +93,7 @@ public interface PostsMapper extends BaseMapper<Post> {
             <script>
             SELECT
             p.id AS postId,
+            p.category_id AS categoryId,
             p.title AS title,
             p.content AS content,
             p.created_at AS createdAt,
