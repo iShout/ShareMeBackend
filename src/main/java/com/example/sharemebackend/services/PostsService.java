@@ -10,6 +10,8 @@ import com.example.sharemebackend.exception.PostNotFoundException;
 import com.example.sharemebackend.mappers.*;
 import com.example.sharemebackend.messaging.MessageService;
 import com.example.sharemebackend.messaging.PostPayload;
+import com.example.sharemebackend.notifications.payloads.LikeNotificationPayload;
+import com.example.sharemebackend.notifications.payloads.SaveNotificationPayload;
 import com.example.sharemebackend.security.CurrentUser;
 import com.example.sharemebackend.security.CurrentUserProvider;
 import jakarta.validation.constraints.NotNull;
@@ -132,6 +134,9 @@ public class PostsService {
         if (post == null || post.getStatus() != PostStatus.PUBLISHED) {
             throw new PostNotFoundException(postId);
         }
+
+        long authorId = postsMapper.getUserIdByPostId(postId);
+
         switch (action) {
             case SAVE -> {
                 PostSaves save = new PostSaves(
@@ -147,6 +152,7 @@ public class PostsService {
                 if (updated != 1) {
                     throw new IllegalStateException("收藏失败");
                 }
+                messageService.addNotificationMessage(new SaveNotificationPayload(authorId, currentUser.id(), postId));
             }
             case LIKE -> {
                 PostLikes like = new PostLikes(
@@ -162,6 +168,7 @@ public class PostsService {
                 if (updated != 1) {
                     throw new IllegalStateException("点赞失败");
                 }
+                messageService.addNotificationMessage(new LikeNotificationPayload(authorId, currentUser.id(), postId));
             }
             default -> throw new IllegalArgumentException("错误的post 操作方式");
         }

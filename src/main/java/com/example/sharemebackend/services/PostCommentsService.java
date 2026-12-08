@@ -15,6 +15,8 @@ import com.example.sharemebackend.mappers.PostCommentsMapper.ReplyRow;
 import com.example.sharemebackend.mappers.PostCommentsMapper.TopCommentRow;
 import com.example.sharemebackend.mappers.PostsMapper;
 import com.example.sharemebackend.mappers.UsersMapper;
+import com.example.sharemebackend.messaging.MessageService;
+import com.example.sharemebackend.notifications.payloads.CommentNotificationPayload;
 import com.example.sharemebackend.security.CurrentUser;
 import com.example.sharemebackend.security.CurrentUserProvider;
 import org.springframework.http.HttpStatus;
@@ -35,20 +37,24 @@ public class PostCommentsService {
     private final CurrentUserProvider currentUserProvider;
     private final UsersMapper usersMapper;
     private final PostsMapper postsMapper;
+    private final MessageService messageService;
 
     public PostCommentsService(
             PostCommentsMapper postCommentsMapper,
             CurrentUserProvider currentUserProvider,
             UsersMapper usersMapper,
-            PostsMapper postsMapper
+            PostsMapper postsMapper,
+            MessageService messageService
     ){
         this.postCommentsMapper = postCommentsMapper;
         this.currentUserProvider = currentUserProvider;
         this.usersMapper = usersMapper;
         this.postsMapper = postsMapper;
+        this.messageService = messageService;
     }
 
     // 发送评论
+    @Transactional
     public long makeComments(MakeCommentRequest request){
         CurrentUser currentUser = currentUserProvider.getCurrentUser();
         LocalDateTime now = LocalDateTime.now();
@@ -74,6 +80,10 @@ public class PostCommentsService {
         if(row != 1){
             throw new IllegalStateException("评论失败");
         }
+        Long authorId = postsMapper.getUserIdByPostId(request.postId());
+        messageService.addNotificationMessage(new CommentNotificationPayload(
+                authorId, currentUser.id(), request.postId(), request.commentContent(), pc.getId()
+        ));
         return pc.getId();
     }
 

@@ -6,6 +6,7 @@ import com.example.sharemebackend.dto.posts.PostDetailResponse;
 import com.example.sharemebackend.dto.posts.PostListItem;
 import com.example.sharemebackend.dto.posts.PostListSource;
 import com.example.sharemebackend.entity.Post;
+import com.example.sharemebackend.entity.User;
 import com.example.sharemebackend.search.PostIndexSourceRow;
 import com.example.sharemebackend.search.PostSourceRow;
 import org.apache.ibatis.annotations.Insert;
@@ -206,4 +207,12 @@ public interface PostsMapper extends BaseMapper<Post> {
     PostSourceRow findPublishedSourceById(
             @Param("postId") long postId
     );
+
+    @Select("""
+            SELECT p.user_id
+            FROM posts p
+            WHERE p.status = 'PUBLISHED'
+              AND p.id = #{postId}
+            """)
+    Long getUserIdByPostId(@Param("postId") long postId);
 }

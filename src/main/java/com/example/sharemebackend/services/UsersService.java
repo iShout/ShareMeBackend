@@ -11,12 +11,15 @@ import com.example.sharemebackend.mappers.PostLikesMapper;
 import com.example.sharemebackend.mappers.PostSavesMapper;
 import com.example.sharemebackend.mappers.UserFollowsMapper;
 import com.example.sharemebackend.mappers.UsersMapper;
+import com.example.sharemebackend.messaging.MessageService;
+import com.example.sharemebackend.notifications.payloads.FollowNotificationPayload;
 import com.example.sharemebackend.security.CurrentUser;
 import com.example.sharemebackend.security.CurrentUserProvider;
 import org.jspecify.annotations.NonNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -29,6 +32,7 @@ public class UsersService {
     private final PostLikesMapper postLikesMapper;
     private final PostSavesMapper postSavesMapper;
     private final UserFollowsMapper userFollowsMapper;
+    private final MessageService messageService;
 
     public UsersService(
             UsersMapper usersMapper,
@@ -36,7 +40,8 @@ public class UsersService {
             CurrentUserProvider currentUserProvider,
             PostLikesMapper postLikesMapper,
             PostSavesMapper postSavesMapper,
-            UserFollowsMapper userFollowsMapper
+            UserFollowsMapper userFollowsMapper,
+            MessageService messageService
     ) {
         this.usersMapper = usersMapper;
         this.passwordEncoder = passwordEncoder;
@@ -44,6 +49,7 @@ public class UsersService {
         this.postLikesMapper = postLikesMapper;
         this.postSavesMapper = postSavesMapper;
         this.userFollowsMapper = userFollowsMapper;
+        this.messageService = messageService;
     }
 
     public UserResponse createUser(@NonNull UserCreateRequest request) {
@@ -134,6 +140,7 @@ public class UsersService {
     }
 
     // 关注or取消关注
+    @Transactional
     public FollowActionResponse followOrUnfollow(Long followingId, FollowActions action) {
         long followerId = currentUserProvider.getCurrentUser().id();
         LocalDateTime now = LocalDateTime.now();
@@ -152,6 +159,7 @@ public class UsersService {
                 if (row != 1) {
                     throw new IllegalStateException("关注失败");
                 }
+                messageService.addNotificationMessage(new FollowNotificationPayload(followingId, followerId));
             }
             case UNFOLLOW -> {
                int deleted = userFollowsMapper.delete(new LambdaQueryWrapper<UserFollows>()

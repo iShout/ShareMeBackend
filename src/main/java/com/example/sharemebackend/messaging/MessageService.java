@@ -1,10 +1,9 @@
 package com.example.sharemebackend.messaging;
 
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.example.sharemebackend.entity.MessageEventType;
 import com.example.sharemebackend.entity.MessageOutbox;
-import com.example.sharemebackend.entity.MessageStatus;
 import com.example.sharemebackend.mappers.MessageOutboxMapper;
+import com.example.sharemebackend.notifications.payloads.NotificationPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,6 +34,11 @@ public class MessageService {
         return addNewMessage(MessageEventType.POST_INDEX_REFRESH, payload);
     }
 
+    public void addNotificationMessage(NotificationPayload payload) {
+        if (payload.actorId() != payload.recipientId()) {
+            addNewMessage(MessageEventType.NOTIFICATIONS, payload);
+        }
+    }
 
     private long addNewMessage(MessageEventType eventType, Object payload) {
         LocalDateTime now = LocalDateTime.now();
