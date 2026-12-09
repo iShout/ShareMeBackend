@@ -3,6 +3,7 @@ package com.example.sharemebackend.controller;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.example.sharemebackend.dto.PageResponse;
 import com.example.sharemebackend.dto.notifications.NotificationListItem;
+import com.example.sharemebackend.dto.notifications.UnreadNotificationsResponse;
 import com.example.sharemebackend.entity.Notification;
 import com.example.sharemebackend.mappers.NotificationsMapper;
 import com.example.sharemebackend.notifications.NotificationService;
@@ -41,6 +42,11 @@ public class NotificationController {
         this.currentUserProvider = currentUserProvider;
         this.notificationsMapper = notificationsMapper;
         this.notificationService = notificationService;
+    }
+
+    @GetMapping("/unread")
+    public UnreadNotificationsResponse getUnreadNotifications() {
+        return notificationsMapper.countUnread(currentUserProvider.getCurrentUser().id());
     }
 
     @GetMapping("/comments")

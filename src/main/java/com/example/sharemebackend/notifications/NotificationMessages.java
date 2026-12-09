@@ -7,7 +7,6 @@ import com.example.sharemebackend.entity.MessageOutbox;
 import com.example.sharemebackend.entity.MessageStatus;
 import com.example.sharemebackend.mappers.MessageOutboxMapper;
 import com.example.sharemebackend.messaging.MessageService;
-import com.example.sharemebackend.messaging.PostPayload;
 import com.example.sharemebackend.notifications.payloads.NotificationPayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

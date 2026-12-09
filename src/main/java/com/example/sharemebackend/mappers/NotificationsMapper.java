@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.example.sharemebackend.dto.notifications.NotificationListItem;
 import com.example.sharemebackend.dto.notifications.NotificationResponse;
+import com.example.sharemebackend.dto.notifications.UnreadNotificationsResponse;
 import com.example.sharemebackend.entity.Notification;
 import com.example.sharemebackend.notifications.NotificationTypes;
 import org.apache.ibatis.annotations.Mapper;
@@ -38,6 +39,18 @@ public interface NotificationsMapper extends BaseMapper<Notification> {
             + "WHERE n.id = #{notificationId} AND n.recipient_id = #{recipientId}")
     NotificationResponse findResponse(@Param("notificationId") long notificationId,
                                       @Param("recipientId") long recipientId);
+
+    @Select("""
+            SELECT COUNT(*) AS total,
+                   COUNT(CASE WHEN notification_type = 'POST_COMMENT' THEN 1 END) AS comments,
+                   COUNT(CASE WHEN notification_type IN ('POST_LIKE', 'POST_SAVE') THEN 1 END) AS likesAndSaves,
+                   COUNT(CASE WHEN notification_type = 'USER_FOLLOWED' THEN 1 END) AS follows
+            FROM notifications
+            WHERE recipient_id = #{recipientId}
+              AND read_at IS NULL
+              AND actor_id != recipient_id
+            """)
+    UnreadNotificationsResponse countUnread(@Param("recipientId") long recipientId);
 
     @Select("""
             <script>

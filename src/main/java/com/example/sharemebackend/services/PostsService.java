@@ -7,6 +7,9 @@ import com.example.sharemebackend.dto.PageResponse;
 import com.example.sharemebackend.dto.posts.*;
 import com.example.sharemebackend.entity.*;
 import com.example.sharemebackend.exception.PostNotFoundException;
+import com.example.sharemebackend.hot_posts.HotPostActionType;
+import com.example.sharemebackend.hot_posts.HotPostPayload;
+import com.example.sharemebackend.hot_posts.HotPostService;
 import com.example.sharemebackend.mappers.*;
 import com.example.sharemebackend.messaging.MessageService;
 import com.example.sharemebackend.messaging.PostPayload;
@@ -30,6 +33,8 @@ public class PostsService {
     private final PostSavesMapper postSavesMapper;
     private final PostLikesMapper postLikesMapper;
     private final MessageService messageService;
+    private final HotPostService hotPostService;
+    private final HotPostsMapper hotPostsMapper;
 
     public PostsService(
             PostsMapper postsMapper,
@@ -37,7 +42,9 @@ public class PostsService {
             CategoriesMapper categoriesMapper,
             PostSavesMapper postSavesMapper,
             PostLikesMapper postLikesMapper,
-            MessageService messageService
+            MessageService messageService,
+            HotPostService hotPostService,
+            HotPostsMapper hotPostsMapper
     ) {
         this.postsMapper = postsMapper;
         this.currentUserProvider = currentUserProvider;
@@ -45,6 +52,8 @@ public class PostsService {
         this.postSavesMapper = postSavesMapper;
         this.postLikesMapper = postLikesMapper;
         this.messageService = messageService;
+        this.hotPostService = hotPostService;
+        this.hotPostsMapper = hotPostsMapper;
     }
 
     @Transactional
@@ -104,7 +113,8 @@ public class PostsService {
                 request.page(),
                 request.size()
         );
-        List<PostListItem> posts = postsMapper.getPosts(page, currentUserId, targetUserId, source);
+        boolean hotOnly = source == null && request.sort() == PostListSort.HOT;
+        List<PostListItem> posts = postsMapper.getPosts(page, currentUserId, targetUserId, source, hotOnly);
 
         return new PageResponse<>(
                 posts,
@@ -115,14 +125,25 @@ public class PostsService {
         );
     }
 
+    @Transactional
     public void recordPostView(long postId) {
-        postsMapper.recordPostView(currentUserProvider.getCurrentUser().id(), postId);
+        int rows = postsMapper.recordPostView(currentUserProvider.getCurrentUser().id(), postId);
+        if (rows > 0 && !hotPostsMapper.isHotPost(postId) && postsMapper.meetsHotPostThreshold(postId)) {
+            messageService.addHotPostMessage(new HotPostPayload(postId, HotPostActionType.ADD));
+        }
     }
 
     // 查询post详情
     public PostDetailResponse getPostDetail(long postId) {
         CurrentUser currentUser = currentUserProvider.getCurrentUserOrNull();
-        return postsMapper.getPostDetail(postId, currentUser == null ? null : currentUser.id());
+        Long currentUserId = currentUser == null ? null : currentUser.id();
+        CachedPostDetail cachedPostDetail = hotPostService.getCachedDetail(postId);
+
+        if (cachedPostDetail != null) {
+            return postsMapper.fullCachedPostDetail(cachedPostDetail, currentUserId);
+        }
+
+        return postsMapper.getPostDetail(postId, currentUserId);
     }
 
     // 点赞和收藏帖子
@@ -230,7 +251,12 @@ public class PostsService {
             throw new PostNotFoundException(postId);
         }
 
+        //post向量同步
         messageService.addPostIndexRefreshMessage(new PostPayload(postId));
+
+        if (hotPostsMapper.findExpiresAt(postId) != null) {
+            messageService.addHotPostMessage(new HotPostPayload(postId, HotPostActionType.DELETE));
+        }
 
         return postId;
     }
@@ -260,9 +286,12 @@ public class PostsService {
         if (updated != 1) {
             throw new PostNotFoundException(postId);
         }
-
-
+        // 向量化通知
         messageService.addPostIndexRefreshMessage(new PostPayload(postId));
+        // 如果是热门，需要同步更新redis的数据
+        if(hotPostsMapper.isHotPost(postId)){
+            messageService.addHotPostMessage(new HotPostPayload(postId,HotPostActionType.UPDATE));
+        }
 
         return new CreatePostResponse(postId, request.categoryId(), request.title());
     }

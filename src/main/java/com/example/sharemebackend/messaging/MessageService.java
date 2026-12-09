@@ -2,6 +2,7 @@ package com.example.sharemebackend.messaging;
 
 import com.example.sharemebackend.entity.MessageEventType;
 import com.example.sharemebackend.entity.MessageOutbox;
+import com.example.sharemebackend.hot_posts.HotPostPayload;
 import com.example.sharemebackend.mappers.MessageOutboxMapper;
 import com.example.sharemebackend.notifications.payloads.NotificationPayload;
 import org.slf4j.Logger;
@@ -38,6 +39,10 @@ public class MessageService {
         if (payload.actorId() != payload.recipientId()) {
             addNewMessage(MessageEventType.NOTIFICATIONS, payload);
         }
+    }
+
+    public long addHotPostMessage(HotPostPayload payload){
+        return addNewMessage(MessageEventType.HOT_POSTS, payload);
     }
 
     private long addNewMessage(MessageEventType eventType, Object payload) {

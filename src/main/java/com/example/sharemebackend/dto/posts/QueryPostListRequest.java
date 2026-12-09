@@ -14,10 +14,13 @@ public record QueryPostListRequest(
         @Min(1)
         Integer page,
 
-        Long userId
+        Long userId,
+
+        PostListSort sort
 ) {
-        public QueryPostListRequest{
-                size = size == null ? 20 : size;
-                page = page == null ? 1 : page;
-        }
+    public QueryPostListRequest {
+        size = size == null ? 20 : size;
+        page = page == null ? 1 : page;
+        sort = sort == null ? PostListSort.DEFAULT : sort;
+    }
 }
