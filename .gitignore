@@ -34,3 +34,4 @@ build/
 
 /var/
 /src/test/
+/deploy/.env

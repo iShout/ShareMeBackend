@@ -1,0 +1,10 @@
+.git
+.env*
+**/.env*
+node_modules
+.next
+target
+var
+deploy
+**/.DS_Store
+.idea

@@ -1,0 +1,172 @@
+name: shareme
+
+x-common: &common
+  restart: unless-stopped
+  logging:
+    driver: local
+
+x-agent-postgres-url: &agent-postgres-url "postgresql://shareme_agent:${POSTGRES_PASSWORD}@postgres:5432/shareme_agent"
+
+services:
+  mysql:
+    <<: *common
+    image: mysql:8.4
+    mem_limit: 512m
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: shareme
+      MYSQL_USER: shareme_app
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --innodb-buffer-pool-size=128M
+      - --max-connections=30
+      - --performance-schema=OFF
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot -e 'SELECT 1'
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  postgres:
+    <<: *common
+    image: postgres:16
+    mem_limit: 256m
+    environment:
+      POSTGRES_DB: shareme_agent
+      POSTGRES_USER: shareme_agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    command: ["postgres", "-c", "shared_buffers=64MB", "-c", "max_connections=20"]
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "shareme_agent", "-d", "shareme_agent"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  qdrant:
+    <<: *common
+    image: qdrant/qdrant:v1.16.3
+    mem_limit: 768m
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+
+  redis:
+    <<: *common
+    image: redis:8-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  rabbitmq:
+    <<: *common
+    image: rabbitmq:4.3-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: shareme
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}"
+    volumes:
+      - ./data/rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  backend:
+    <<: *common
+    image: "shareme-backend:${SHAREME_IMAGE_TAG:?set SHAREME_IMAGE_TAG}"
+    pull_policy: never
+    mem_limit: 1024m
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/shareme?characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true"
+      DB_USERNAME: shareme_app
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      BAILIAN_BASE_URL: ${BAILIAN_BASE_URL}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
+      SPRING_AI_VECTORSTORE_QDRANT_HOST: qdrant
+      SPRING_AI_VECTORSTORE_QDRANT_PORT: "6334"
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "1"
+      SPRING_DATA_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: shareme
+      RABBITMQ_PASSWORD: "${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD}"
+      UPLOAD_ROOT: /app/uploads
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx512m -Duser.timezone=UTC"
+    volumes:
+      - ./data/uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/categories"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  checkpoint-init:
+    image: "shareme-web:${SHAREME_IMAGE_TAG:?set SHAREME_IMAGE_TAG}"
+    pull_policy: never
+    restart: "no"
+    command: ["node", "scripts/migrate-checkpoints.mjs"]
+    environment:
+      AGENT_POSTGRES_URL: *agent-postgres-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *common
+    image: "shareme-web:${SHAREME_IMAGE_TAG:?set SHAREME_IMAGE_TAG}"
+    pull_policy: never
+    mem_limit: 768m
+    environment:
+      JAVA_API_ORIGIN: http://backend:8080
+      AGENT_POSTGRES_URL: *agent-postgres-url
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL}
+      NODE_OPTIONS: "--max-old-space-size=512"
+    depends_on:
+      checkpoint-init:
+        condition: service_completed_successfully
+      backend:
+        condition: service_healthy
+
+  gateway:
+    <<: *common
+    image: caddy:2
+    mem_limit: 256m
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+      - ./data/caddy-config:/config
+    depends_on:
+      - web
+      - backend
